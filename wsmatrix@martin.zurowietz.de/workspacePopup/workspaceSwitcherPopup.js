@@ -21,6 +21,7 @@ class WorkspaceSwitcherPopup extends SwitcherPopup {
         this._enablePopupWorkspaceHover = options.enablePopupWorkspaceHover;
         this._wm = wm;
         this._toggle = options.toggle || false;
+        this._held = options.held || false;
         this._items = this._createThumbnails();
         this._switcherList = new WorkspaceSwitcherPopupList(this._items, this._createLabels(), options);
         this._overviewKeybindingActions = options.overveiwKeybindingActions;
@@ -92,6 +93,34 @@ class WorkspaceSwitcherPopup extends SwitcherPopup {
         }
     }
 
+    // A held popup is only a display. Whoever opened it already has a modal grab.
+    show(backward, binding, mask) {
+        if (!this._held) {
+            return super.show(backward, binding, mask);
+        }
+
+        this.reactive = false;
+        this.add_child(this._switcherList);
+        this.visible = true;
+        this._initialSelection(backward, binding);
+
+        return true;
+    }
+
+    highlight(index) {
+        this._switcherList.highlight(index);
+    }
+
+    // Let a held popup disappear after the regular timeout.
+    release() {
+        this._held = false;
+        if (this._popupTimeout > 0) {
+            this.resetTimeout();
+        } else {
+            this._finish(global.get_current_time());
+        }
+    }
+
     showToggle(backward, binding, mask, toggle) {
         this.resetTimeout();
 
@@ -119,7 +148,7 @@ class WorkspaceSwitcherPopup extends SwitcherPopup {
             }
         });
 
-        if (this._popupTimeout > 0 && !this._toggle) {
+        if (this._popupTimeout > 0 && !this._toggle && !this._held) {
             this._noModsTimeoutId = GLib.timeout_add(
                 GLib.PRIORITY_DEFAULT,
                 this._popupTimeout,

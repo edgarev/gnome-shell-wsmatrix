@@ -5,11 +5,12 @@ import Meta from 'gi://Meta';
 import St from 'gi://St';
 import {MonitorConstraint} from 'resource:///org/gnome/shell/ui/layout.js';
 import {
-    WORKSPACE_SPACING,
     WorkspaceGroup,
     WorkspaceAnimationController as GWorkspaceAnimationController,
     // MonitorGroup as GMonitorGroup
 } from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
+
+import {getSeparator} from './separator.js';
 
 // I didn't fine a way to extend the native MonitorGroup so this is a modified full copy
 // of the class.
@@ -22,12 +23,11 @@ const MonitorGroup = GObject.registerClass({
     },
 }, class MonitorGroup extends St.Widget {
     get baseDistance() {
-        const spacing = WORKSPACE_SPACING * St.ThemeContext.get_for_stage(global.stage).scale_factor;
 
         if (global.workspace_manager.layout_rows === -1)
-            return this._monitor.height + spacing;
+            return this._monitor.height + this._spacing;
         else
-            return this._monitor.width + spacing;
+            return this._monitor.width + this._spacing;
     }
 
     get index() {
@@ -74,11 +74,14 @@ const MonitorGroup = GObject.registerClass({
         this.progress = this._interpolateProgress(progress, monitorGroup);
     }
 
-    _init(monitor, workspaceIndices, movingWindow) {
+    _init(monitor, workspaceIndices, movingWindow, separator) {
         super._init({
             clip_to_allocation: true,
             style_class: 'workspace-animation',
+            style: separator.style,
         });
+
+        this._spacing = separator.spacing;
 
         this._monitor = monitor;
 
@@ -151,13 +154,11 @@ const MonitorGroup = GObject.registerClass({
     }
 
     get baseDistanceX() {
-        const spacing = WORKSPACE_SPACING * St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        return this._monitor.width + spacing;
+        return this._monitor.width + this._spacing;
     }
 
     get baseDistanceY() {
-        const spacing = WORKSPACE_SPACING * St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        return this._monitor.height + spacing;
+        return this._monitor.height + this._spacing;
     }
 
     get progress() {
@@ -218,6 +219,26 @@ const MonitorGroup = GObject.registerClass({
 });
 
 export class WorkspaceAnimationController extends GWorkspaceAnimationController {
+    constructor(settings) {
+        super();
+        this._settings = settings;
+    }
+
+    get scrubbing() {
+        return this._scrubbing ?? false;
+    }
+
+    // Set while the mouse moves the desktop, see WorkspaceScrubber.
+    set scrubbing(scrubbing) {
+        this._scrubbing = scrubbing;
+        this._swipeTracker.enabled = !scrubbing;
+    }
+
+    // Main.wm skips its own animation of a workspace switch if this is true.
+    get gestureActive() {
+        return this.scrubbing || super.gestureActive;
+    }
+
     _prepareWorkspaceSwitch(workspaceIndices) {
         if (this._switchData)
             return;
@@ -244,13 +265,15 @@ export class WorkspaceAnimationController extends GWorkspaceAnimationController 
                 monitor.index !== Main.layoutManager.primaryIndex)
                 continue;
 
-            const group = new MonitorGroup(monitor, workspaceIndices, this.movingWindow);
+            const group = new MonitorGroup(monitor, workspaceIndices, this.movingWindow, getSeparator(this._settings));
 
             Main.uiGroup.insert_child_above(group, global.window_group);
 
             switchData.monitors.push(group);
         }
 
+        // Matches the unblock in _finishWorkspaceSwitch() of the parent class.
+        Main.wm.blockWorkspaceUpdates();
         global.compositor.disable_unredirect();
     }
 }

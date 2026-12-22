@@ -5,6 +5,11 @@
         <value value='2' nick='rows-columns'/>
         <value value='3' nick='next-previous-border'/>
     </enum>
+    <enum id='org.gnome.shell.extensions.wsmatrix.dragAxisMode'>
+        <value value='0' nick='free'/>
+        <value value='1' nick='locked'/>
+        <value value='2' nick='dominant'/>
+    </enum>
     <schema id="org.gnome.shell.extensions.wsmatrix-settings" path="/org/gnome/shell/extensions/wsmatrix/">
         <key type="i" name="num-columns">
             <default>2</default>
@@ -53,6 +58,67 @@
         <key type="b" name="multi-monitor">
             <default>true</default>
             <summary>Display popup for all monitors instead of only the primary</summary>
+        </key>
+        <key type="i" name="separator-thickness">
+            <default>20</default>
+            <range min="0" max="500"/>
+            <summary>Thickness of the separator between moving workspaces (px)</summary>
+        </key>
+        <key type="s" name="separator-color">
+            <default>'#000000'</default>
+            <summary>Color of the separator between moving workspaces (#rrggbb)</summary>
+        </key>
+        <key type="i" name="mouse-button">
+            <default>10</default>
+            <range min="2" max="255"/>
+            <summary>Mouse button to hold for navigating the workspace grid</summary>
+            <description>
+                Button number as reported by Clutter: 2 is middle, 3 is right and 4 to 7 are
+                reserved for scrolling. The extra buttons follow as evdev code - 0x10f + 4,
+                so 8 is BTN_SIDE (XButton 1), 9 is BTN_EXTRA (XButton 2) and 10 is
+                BTN_FORWARD (XButton 3).
+            </description>
+        </key>
+        <key type="x" name="mouse-button-listen-until">
+            <default>0</default>
+            <summary>Ignore the mouse button until this time (internal)</summary>
+            <description>
+                Unix time in ms. Set by the preferences window while it waits for a button
+                press, so the current button can be received there, too.
+            </description>
+        </key>
+        <key type="i" name="pixels-per-cell-x">
+            <default>0</default>
+            <range min="0" max="10000"/>
+            <summary>Pixels of horizontal pointer travel per grid column</summary>
+            <description>0 is half of the width of the monitor where the drag starts.</description>
+        </key>
+        <key type="i" name="pixels-per-cell-y">
+            <default>0</default>
+            <range min="0" max="10000"/>
+            <summary>Pixels of vertical pointer travel per grid row</summary>
+            <description>0 is half of the height of the monitor where the drag starts.</description>
+        </key>
+        <key type="b" name="invert-x">
+            <default>false</default>
+            <summary>Invert the horizontal drag direction</summary>
+        </key>
+        <key type="b" name="invert-y">
+            <default>false</default>
+            <summary>Invert the vertical drag direction</summary>
+        </key>
+        <key name="drag-axis-mode" enum="org.gnome.shell.extensions.wsmatrix.dragAxisMode">
+            <default>'free'</default>
+            <summary>How horizontal and vertical movement are combined during a drag</summary>
+        </key>
+        <key type="b" name="show-switcher-on-drag">
+            <default>true</default>
+            <summary>Show the popup while the mouse button is held</summary>
+            <description>This is independent of show-popup.</description>
+        </key>
+        <key type="b" name="pass-through-click">
+            <default>true</default>
+            <summary>Forward a click of the mouse button without a drag to the window below</summary>
         </key>
     </schema>
     <schema id="org.gnome.shell.extensions.wsmatrix-keybindings" path="/org/gnome/shell/extensions/wsmatrix/">

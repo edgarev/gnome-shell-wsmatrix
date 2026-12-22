@@ -6,6 +6,7 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import WorkspaceSwitcherPopup from "./workspaceSwitcherPopup.js";
 import {SCROLL_TIMEOUT_TIME} from 'resource:///org/gnome/shell/ui/windowManager.js';
+import {getSeparator} from './separator.js';
 import {WorkspaceAnimationController} from "./workspaceAnimation.js";
 import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
 
@@ -29,7 +30,7 @@ export default class WorkspaceManagerOverride {
         this._overviewKeybindingActions = {};
         this.monitors = [];
 
-        this._workspaceAnimation = new WorkspaceAnimationController();
+        this._workspaceAnimation = new WorkspaceAnimationController(settings);
         this.overrideProperties = [
             '_workspaceAnimation',
             'handleWorkspaceScroll',
@@ -441,6 +442,11 @@ export default class WorkspaceManagerOverride {
             return;
         }
 
+        this._openPopups(toggle, false);
+    }
+
+    // A held popup has no timeout and takes no grab, see showDragPopup().
+    _openPopups(toggle, held) {
         if (toggle) {
             this._addWorkspaceOverviewKeybindings();
         }
@@ -453,6 +459,7 @@ export default class WorkspaceManagerOverride {
                 this.wm._wsPopupList[monitorIndex] = this._createNewPopup({
                     monitorIndex: monitorIndex,
                     toggle: toggle,
+                    held: held,
                 });
                 this.wm._wsPopupList[monitorIndex].connect('destroy', () => {
                     this.wm._workspaceTracker.unblockUpdates();
@@ -490,12 +497,13 @@ export default class WorkspaceManagerOverride {
     }
 
     _destroyWorkspaceSwitcherPopup() {
-        this.wm._wsPopupList.filter(p => p).forEach(p => p.destroy());
+        // Destroying one popup also destroys the others, so look at the current entries.
+        this.wm._wsPopupList.forEach(p => p?.destroy());
     }
 
-    _getTargetWorkspace(direction) {
-        let newWs = this.wsManager.get_active_workspace().get_neighbor(direction);
-        let currentIndex = this.wsManager.get_active_workspace_index();
+    _getTargetWorkspace(direction, from = this.wsManager.get_active_workspace()) {
+        let newWs = from.get_neighbor(direction);
+        let currentIndex = from.index();
         if (this.wraparoundMode !== WraparoundMode.NONE && currentIndex === newWs.index()) {
             // Given a direction input the workspace has not changed, so do wraparound.
             let targetRow = Math.floor(currentIndex / this.columns);
@@ -553,6 +561,76 @@ export default class WorkspaceManagerOverride {
     _moveToWorkspace(direction) {
       let workspace = this._getTargetWorkspace(direction);
       this.wm.actionMoveWorkspace(workspace);
+   }
+
+   /*
+    * Get the workspace that is reached from another one with the configured wraparound.
+    * Returns null if this is beyond the border of the grid.
+    */
+   getWorkspaceAt(workspace, stepsX, stepsY) {
+      const walk = (steps, negative, positive) => {
+         for (let i = 0; i < Math.abs(steps); i++) {
+            let next = this._getTargetWorkspace(steps < 0 ? negative : positive, workspace);
+            if (next === workspace) {
+               return false;
+            }
+            workspace = next;
+         }
+
+         return true;
+      };
+
+      return walk(stepsX, Meta.MotionDirection.LEFT, Meta.MotionDirection.RIGHT) &&
+         walk(stepsY, Meta.MotionDirection.UP, Meta.MotionDirection.DOWN) ? workspace : null;
+   }
+
+   // The primary monitor is first.
+   getScrubMonitors() {
+      let primary = Main.layoutManager.primaryMonitor;
+      if (Meta.prefs_get_workspaces_only_on_primary()) {
+         return [primary];
+      }
+
+      return [primary, ...Main.layoutManager.monitors.filter(m => m !== primary)];
+   }
+
+   getSeparator() {
+      return getSeparator(this.settings);
+   }
+
+   beginScrub() {
+      // Finish a running animation the same way as if it was interrupted by another one.
+      this._workspaceAnimation.cancelSwitchAnimation();
+      this.wm._switchWorkspaceDone();
+      this._workspaceAnimation.scrubbing = true;
+      this.wm.blockWorkspaceUpdates();
+      global.compositor.disable_unredirect();
+   }
+
+   endScrub() {
+      this._workspaceAnimation.scrubbing = false;
+      this.wm.unblockWorkspaceUpdates();
+      global.compositor.enable_unredirect();
+   }
+
+   highlightInPopup(index) {
+      this.wm._wsPopupList.filter(p => p).forEach(p => p.highlight(index));
+   }
+
+   /*
+    * Show the popup until hideDragPopup() is called. The caller is expected to hold a
+    * modal grab. This does nothing for popups that are already open.
+    */
+   showDragPopup() {
+      this._openPopups(false, true);
+   }
+
+   hideDragPopup(immediately) {
+      if (immediately) {
+         this._destroyWorkspaceSwitcherPopup();
+      } else {
+         this.wm._wsPopupList.filter(p => p).forEach(p => p.release());
+      }
    }
 
    _workspaceOverviewMoveRight() {

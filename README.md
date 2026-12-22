@@ -1,5 +1,16 @@
 # Workspace Matrix
 
+[FORK DESCRIPTION]
+*About this fork:* This is completely vibe coded and to be honest the minimum required effort to achieve:
+* 1:1 mouse gesture workspace switching like Mac-OS, by holding a button and moving mouse.
+* Move smoothly between workspaces in any direction.
+* Configurable workspace pixel movement and direction.
+* Configurable separators between each workspace.
+
+I don't really agree with publishing completely vibecoded stuff, but it worked for me, and I figured if someone wants to do something similar they shouldn't waste tokens on it.
+
+[ORIGINAL DESCRIPTION]
+
 GNOME shell extension to arrange workspaces in a two dimensional grid with workspace thumbnails.
 
 <p align="center">
@@ -22,6 +33,7 @@ This is a clone of the [Workspace Grid](https://github.com/zakkak/workspace-grid
 - Workspace overview on <kbd>Super</kbd>+<kbd>W</kbd>.
 - Workspace switcher popup on all monitors (optional).
 - Workspace grid in the activity overview (optional).
+- Hold a mouse button and move the pointer to navigate the grid ([details](#mouse-navigation)).
 
 ## Installation
 
@@ -63,6 +75,56 @@ or this for nix (not NixOS) users:
 ```
 nix-env -iA nixpkgs.gnomeExtensions.workspace-matrix
 ```
+
+## Mouse navigation
+
+Hold the configured mouse button (default: 10, i.e. "XButton 3") and move the pointer. The desktop slides along with the pointer in both directions, like with a trackpad gesture. When you release the button, it snaps to the closest workspace. A quick flick continues to the next workspace. Press the button again to catch the desktop while it still moves. The wraparound mode applies as usual.
+
+To change the button, open the preferences, click "Change…" next to "Mouse button" and press the new button.
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `mouse-button` | `10` | Button number (see [below](#which-number-does-my-mouse-button-have)) |
+| `pixels-per-cell-x`, `pixels-per-cell-y` | `0` | Pointer travel per column/row. `0` is half of the width/height of the monitor. |
+| `invert-x`, `invert-y` | `false` | Invert the direction |
+| `drag-axis-mode` | `free` | `free` (diagonal), `locked` (keeps the first direction) or `dominant` (one direction at a time) |
+| `show-switcher-on-drag` | `true` | Show the popup while the button is held |
+| `pass-through-click` | `true` | Forward a click without movement to the window. It arrives when the button is released. |
+
+The gap between moving workspaces can be changed with `separator-thickness` (default `20`) and `separator-color` (default `#000000`). This also applies to switching with the keyboard.
+
+The workspace becomes active once it is centered. Until then, you see live copies of the windows.
+
+### Which number does my mouse button have?
+
+Run `sudo libinput debug-events` and press the button. GNOME Shell uses the evdev code minus 267 for the extra buttons:
+
+| evdev | Button number | Common name |
+| --- | --- | --- |
+| `BTN_SIDE` (275) | 8 | XButton 1 / Back |
+| `BTN_EXTRA` (276) | 9 | XButton 2 / Forward |
+| `BTN_FORWARD` (277) | 10 | XButton 3 |
+| `BTN_BACK` (278) | 11 | |
+| `BTN_TASK` (279) | 12 | |
+
+If nothing is printed or a `KEYBOARD_KEY` event is shown, the mouse handles the button itself (e.g. to switch the DPI) or sends a key. Assign a regular mouse button to it first, e.g. with [Piper](https://github.com/libratbag/piper).
+
+### Test checklist
+
+1. Run `gjs -m tests/gridPan.test.js` for the drag arithmetic.
+2. Run `journalctl -f /usr/bin/gnome-shell` and keep it open. There should be no new errors in the following steps.
+3. [Restart](#how-do-i-restart-gnome-shell) GNOME Shell to load changed code. Disabling and enabling the extension is not enough.
+4. Hold the button above a window, the desktop and the panel, and drag. The desktop follows the pointer smoothly. The popup shows immediately, stays visible and disappears after the configured time once you release the button.
+5. Drag from a screen edge outwards. The pointer continues from the center of the monitor and returns to where it was on release.
+6. Click the button without moving. The application receives the click if `pass-through-click` is enabled.
+7. Lock the screen and unlock it, then repeat step 4.
+8. Hold the button and run `gnome-extensions disable wsmatrix@martin.zurowietz.de` from the keyboard (or with `sleep 3 &&` in front). The popup must disappear, and mouse and keyboard must work normally. The button must reach applications again.
+9. To check for leftovers, press <kbd>Alt</kbd>+<kbd>F2</kbd>, enter `lg` and evaluate the following while the extension is disabled. The results should be `0`, `false` and `undefined`.
+   ```
+   Main.modalCount
+   global.stage.is_grabbed
+   Main.uiGroup.get_children().find(a => a.name === 'wsmatrixMouseDrag')
+   ```
 
 ## Known Issues / FAQ
 
@@ -110,5 +172,7 @@ You can develop this extension "live" while it is installed in GNOME on your sys
    ln -s ~/code/gnome-shell-wsmatrix/wsmatrix@martin.zurowietz.de ~/.local/share/gnome-shell/extensions/wsmatrix@martin.zurowietz.de
    ```
 5. Restart GNOME by pressing <kbd>Alt</kbd>+<kbd>F2</kbd> and running the command `r` (X.org) or log out and back in (Wayland). Do this whenever you want to apply and test a change of the code.
+
+To install a copy instead of a symlink, run `make install` and log out and back in. Don't copy files over an installed version with `cp`, because this can crash the running GNOME Shell.
 
 If you change something in the gschema XML file, run `make` to recompile it. The `make` command also builds the ZIP file that can be used for new releases of this extension.
