@@ -64,6 +64,9 @@ class MonitorView extends St.Widget {
             y: -Math.round(y * this._distanceY),
             duration,
             mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            // This finishes a movement of the user, so don't jump to the end even if
+            // animations are disabled in GNOME.
+            animationRequired: true,
             onComplete,
         });
     }
