@@ -37,7 +37,7 @@ export default GObject.registerClass({
 }, class WorkspaceSwitcherPopupList extends St.BoxLayout {
     _init(thumbnails, workspaceName, options) {
         super._init({
-            style_class: 'switcher-list',
+            style_class: 'switcher-list wsmatrix-switcher',
             orientation: Clutter.Orientation.VERTICAL,
             style: `spacing: ${ITEM_SPACING}`,
         });
@@ -110,6 +110,7 @@ export default GObject.registerClass({
             container.add_child(labelBox);
         }
 
+        bbox.add_style_class_name('wsmatrix-switcher-item');
         bbox.set_child(container);
         list.add_child(bbox);
 
@@ -137,8 +138,14 @@ export default GObject.registerClass({
             for (let i = 0; i < bbox.get_child().get_children().length; i++) {
                 let item = bbox.get_child().get_children()[i];
                 if (item instanceof WorkspaceThumbnail) {
-                    // 2 is magic number. Can not find the reason for it.
-                    item.setScale((bbox.get_width() - leftPadding - rightPadding - 2) / item.get_width(), (bbox.get_height() - topPadding - bottomPadding - 2) / item.get_height());
+                    // setScale() only scales the content. Without an explicit size the thumbnail
+                    // itself stays as large as the monitor, which becomes visible as soon as a
+                    // theme or extension (e.g. Blur my Shell) gives it a background.
+                    let width = this._childWidth - leftPadding - rightPadding;
+                    let height = this._childHeight - topPadding - bottomPadding;
+                    let workArea = Main.layoutManager.getWorkAreaForMonitor(this._monitorIndex);
+                    item.set_size(width, height);
+                    item.setScale(width / workArea.width, height / workArea.height);
                 }
                 if (item instanceof SwitcherButton) {
                     item.setSize(this._childWidth - leftPadding - rightPadding, this._childHeight - topPadding - bottomPadding);

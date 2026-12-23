@@ -1,3 +1,7 @@
-.item-box:selected {
-    background-color: -st-accent-color;
+/*
+ * Blur my Shell sets the color of selected items with !important, so this needs !important
+ * and a more specific selector.
+ */
+.switcher-list.wsmatrix-switcher .item-box.wsmatrix-switcher-item:selected {
+    background-color: -st-accent-color !important;
 }
