@@ -288,6 +288,11 @@ const vfunc_allocate = function(box) {
     this._indicator.allocate(childBox);
 }
 
+// GNOME Shell expects a single row of thumbnails and only compares the x coordinate.
+const isInRow = function (thumbnail, y) {
+    return y >= thumbnail.y && y < thumbnail.y + thumbnail.height;
+}
+
 export default class ThumbnailsBox extends Override {
     enable() {
         const subject = GThumbnailsBox.prototype;
@@ -312,6 +317,39 @@ export default class ThumbnailsBox extends Override {
         this._im.overrideMethod(subject, 'vfunc_allocate', (original) => {
             return function () {
                 return vfunc_allocate.call(this, ...arguments);
+            };
+        });
+
+        // Remember the row of the pointer for the two checks below, which only get x.
+        let dragY = 0;
+        this._im.overrideMethod(subject, 'handleDragOver', (original) => {
+            return function (source, actor, x, y, time) {
+                dragY = y;
+                return original.call(this, source, actor, x, y, time);
+            };
+        });
+
+        this._im.overrideMethod(subject, '_withinWorkspace', (original) => {
+            return function (x, index, rtl) {
+                return isInRow(this._thumbnails[index], dragY) &&
+                    original.call(this, x, index, rtl);
+            };
+        });
+
+        this._im.overrideMethod(subject, '_getPlaceholderTarget', (original) => {
+            return function (index, spacing, rtl) {
+                if (!isInRow(this._thumbnails[index], dragY))
+                    return [0, 0]; // empty range, never matches
+
+                return original.call(this, index, spacing, rtl);
+            };
+        });
+
+        this._im.overrideMethod(subject, '_activateThumbnailAtPoint', (original) => {
+            return function (x, y, time) {
+                const thumbnail = this._thumbnails.find(t =>
+                    x >= t.x && x <= t.x + t.width && isInRow(t, y));
+                thumbnail?.activate(time);
             };
         });
     }
