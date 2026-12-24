@@ -116,9 +116,15 @@
             <summary>Show the popup while the mouse button is held</summary>
             <description>This is independent of show-popup.</description>
         </key>
+        <key type="b" name="toggle-switcher-on-tap">
+            <default>true</default>
+            <summary>Open or close the popup with a short tap of the mouse button</summary>
+            <description>The tap is not forwarded to the window. This is independent of show-popup.</description>
+        </key>
         <key type="b" name="pass-through-click">
             <default>true</default>
             <summary>Forward a click of the mouse button without a drag to the window below</summary>
+            <description>If toggle-switcher-on-tap is enabled, this only applies to longer clicks.</description>
         </key>
     </schema>
     <schema id="org.gnome.shell.extensions.wsmatrix-keybindings" path="/org/gnome/shell/extensions/wsmatrix/">

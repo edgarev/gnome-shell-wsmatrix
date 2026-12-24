@@ -148,3 +148,32 @@ export class GridPan {
         ];
     }
 }
+
+/**
+ * Where to draw the visible area on a map of the grid. The position is the same as in GridPan.
+ *
+ * Usually this is a single frame. While the desktop wraps around, the visible workspaces are not
+ * next to each other on the map. Then there is one frame for each part and the rest of it is
+ * beyond the border of the map.
+ *
+ * @param {number} x
+ * @param {number} y
+ * @param {Function} getCell - [column, row] on the map of the integer cell (x, y) or null
+ * @returns {number[][]} [column, row] of each frame
+ */
+export function getFrames(x, y, getCell) {
+    const frames = new Map();
+    for (const cellX of new Set([Math.floor(x), Math.ceil(x)])) {
+        for (const cellY of new Set([Math.floor(y), Math.ceil(y)])) {
+            const cell = getCell(cellX, cellY);
+            if (!cell)
+                continue;
+
+            const frame = [cell[0] + x - cellX, cell[1] + y - cellY];
+            // Ignore rounding errors.
+            frames.set(frame.map(value => Math.round(value * 1000)).join(), frame);
+        }
+    }
+
+    return [...frames.values()];
+}

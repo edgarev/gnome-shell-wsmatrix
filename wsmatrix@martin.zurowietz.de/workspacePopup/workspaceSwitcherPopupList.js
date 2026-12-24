@@ -4,8 +4,6 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 import {WorkspaceThumbnail} from 'resource:///org/gnome/shell/ui/workspaceThumbnail.js';
 
-var ITEM_SPACING = '12px';
-
 var SwitcherButton = GObject.registerClass(
 class SwitcherButton extends St.Button {
     _init(width, height) {
@@ -39,18 +37,19 @@ export default GObject.registerClass({
         super._init({
             style_class: 'switcher-list wsmatrix-switcher',
             orientation: Clutter.Orientation.VERTICAL,
-            style: `spacing: ${ITEM_SPACING}`,
         });
         this._lists = [];
         this._scale = options.scale;
         this._showThumbnails = options.showThumbnails;
         this._showWorkspaceName = options.showWorkspaceNames;
         this._monitorIndex = options.monitorIndex;
+        const spacing = `spacing: ${this._getItemSpacing(options.separatorThickness)}px`;
+        this.style = spacing;
 
         for (let i = 0; i < this._rows; i++) {
             let workspacesRow = new St.BoxLayout({
                 style_class: 'switcher-list-item-container',
-                style: `spacing: ${ITEM_SPACING}`,
+                style: spacing,
             });
 
             this.spacing = 0;
@@ -96,6 +95,9 @@ export default GObject.registerClass({
         if (this._showThumbnails) {
             container.add_child(thumbnail);
         }
+
+        // The thumbnail covers the whole item, so the highlight has to be above it.
+        container.add_child(new St.Widget({style_class: 'wsmatrix-switcher-highlight'}));
 
         if (this._showWorkspaceName) {
             let labelBox = new SwitcherButton(this._childWidth, this._childHeight);
@@ -147,6 +149,9 @@ export default GObject.registerClass({
                     item.set_size(width, height);
                     item.setScale(width / workArea.width, height / workArea.height);
                 }
+                if (item.has_style_class_name('wsmatrix-switcher-highlight')) {
+                    item.set_size(this._childWidth - leftPadding - rightPadding, this._childHeight - topPadding - bottomPadding);
+                }
                 if (item instanceof SwitcherButton) {
                     item.setSize(this._childWidth - leftPadding - rightPadding, this._childHeight - topPadding - bottomPadding);
                     let label = item.get_child();
@@ -185,12 +190,51 @@ export default GObject.registerClass({
         this._highlighted = index;
     }
 
+    // Column and row of a workspace.
+    getCell(index) {
+        return [index % this._columns, Math.floor(index / this._columns)];
+    }
+
+    // Area of all items relative to the parent. Only valid once the list is allocated.
+    getGridBox() {
+        const {x1, y1} = this.allocation;
+        const first = this._lists[0].allocation;
+        const last = this._lists[this._lists.length - 1].allocation;
+
+        return new Clutter.ActorBox({x1: x1 + first.x1, y1: y1 + first.y1, x2: x1 + last.x2, y2: y1 + last.y2});
+    }
+
+    // Box of the first item relative to getGridBox() and the distance between items. Only
+    // valid once the list is allocated.
+    getGeometry() {
+        const row = this._lists[0].allocation;
+        const item = this._items[0].allocation;
+        const nextItem = this._columns > 1 ? this._items[1]?.allocation : null;
+        const nextRow = this._lists[1]?.allocation;
+        const {x1: x, y1: y} = item;
+
+        return {
+            cell: new Clutter.ActorBox({x1: x, y1: y, x2: x + item.get_width(), y2: y + item.get_height()}),
+            pitchX: nextItem ? nextItem.x1 - item.x1 : item.get_width() + this._lists[0].spacing,
+            pitchY: nextRow ? nextRow.y1 - row.y1 : item.get_height() + this.spacing,
+        };
+    }
+
     _itemActivated(n) {
         this.emit('item-activated', n);
     }
 
     _itemEntered(n) {
         this.emit('item-entered', n);
+    }
+
+    // The gap between the workspaces at the scale of the thumbnails.
+    _getItemSpacing(separatorThickness) {
+        const workArea = Main.layoutManager.getWorkAreaForMonitor(this._monitorIndex);
+        const spacing = separatorThickness * this.get_preferred_child_size().width / workArea.width;
+
+        // Keep a thin separator visible.
+        return separatorThickness > 0 ? Math.max(1, Math.round(spacing)) : 0;
     }
 
     get_preferred_child_size() {

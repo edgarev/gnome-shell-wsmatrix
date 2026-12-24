@@ -23,6 +23,9 @@ class MonitorView extends St.Widget {
         this._groups = new Map();
 
         this._container = new Clutter.Actor();
+        // Also emitted for each frame of an animation.
+        this._container.connect('notify::x', () => this.onMoved?.());
+        this._container.connect('notify::y', () => this.onMoved?.());
         this.add_child(this._container);
         // Windows that are on all workspaces don't move.
         this.add_child(new WorkspaceGroup(null, monitor, null));
@@ -112,6 +115,7 @@ export default class WorkspaceScrubber {
             view.position = [0, 0];
             return view;
         });
+        this._views[0].onMoved = () => this._showPosition();
 
         // The clones are outdated if something else changes the workspaces.
         global.workspace_manager.connectObject(
@@ -123,6 +127,11 @@ export default class WorkspaceScrubber {
 
     moveTo(x, y) {
         this._views?.forEach(view => (view.position = [x, y]));
+    }
+
+    _showPosition() {
+        if (this._views)
+            this._workspaces.showPositionInPopup(this._origin, ...this.position);
     }
 
     // Stop an animation, so the desktop can be moved on from where it is.

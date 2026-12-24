@@ -5,6 +5,7 @@ import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 import WorkspaceSwitcherPopupList from "./workspaceSwitcherPopupList.js";
+import ViewportOverlay from "./viewportOverlay.js";
 import WorkspaceThumbnail from "./workspaceThumbnail.js";
 import {SwitcherPopup} from 'resource:///org/gnome/shell/ui/switcherPopup.js';
 
@@ -24,6 +25,14 @@ class WorkspaceSwitcherPopup extends SwitcherPopup {
         this._held = options.held || false;
         this._items = this._createThumbnails();
         this._switcherList = new WorkspaceSwitcherPopupList(this._items, this._createLabels(), options);
+        this._viewport = new ViewportOverlay(this._switcherList);
+        if (options.viewportFrames) {
+            this._viewport.place(options.viewportFrames);
+        } else {
+            this._viewport.placeAt(options.fromIndex ?? global.workspace_manager.get_active_workspace_index());
+        }
+        global.workspace_manager.connectObject('active-workspace-changed',
+            () => this.glideViewport(), this);
         this._overviewKeybindingActions = options.overveiwKeybindingActions;
         this._noModsTimeoutId = 0;
 
@@ -96,19 +105,39 @@ class WorkspaceSwitcherPopup extends SwitcherPopup {
     // A held popup is only a display. Whoever opened it already has a modal grab.
     show(backward, binding, mask) {
         if (!this._held) {
-            return super.show(backward, binding, mask);
+            const shown = super.show(backward, binding, mask);
+            if (shown) {
+                this.add_child(this._viewport);
+            }
+
+            return shown;
         }
 
         this.reactive = false;
         this.add_child(this._switcherList);
+        this.add_child(this._viewport);
         this.visible = true;
         this._initialSelection(backward, binding);
 
         return true;
     }
 
+    get toggled() {
+        return this._toggle;
+    }
+
     highlight(index) {
         this._switcherList.highlight(index);
+    }
+
+    // Show which part of the grid is visible while the desktop is moved.
+    placeViewport(frames) {
+        this._viewport.place(frames);
+    }
+
+    // Move the viewport to the active workspace.
+    glideViewport() {
+        this._viewport.glideTo(global.workspace_manager.get_active_workspace_index());
     }
 
     // Let a held popup disappear after the regular timeout.
@@ -247,5 +276,9 @@ class WorkspaceSwitcherPopup extends SwitcherPopup {
         childBox.y1 = this._monitor.y + Math.floor((this._monitor.height - childNaturalHeight) / 2);
         childBox.y2 = childBox.y1 + childNaturalHeight;
         this._switcherList.allocate(childBox);
+        // This needs the allocation of the list. It is only a child while the popup is shown.
+        if (this._viewport.get_parent() === this) {
+            this._viewport.allocate(this._switcherList.getGridBox());
+        }
     }
 });

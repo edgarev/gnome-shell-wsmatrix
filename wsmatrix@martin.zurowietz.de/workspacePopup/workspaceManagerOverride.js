@@ -6,6 +6,7 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import WorkspaceSwitcherPopup from "./workspaceSwitcherPopup.js";
 import {SCROLL_TIMEOUT_TIME} from 'resource:///org/gnome/shell/ui/windowManager.js';
+import {getFrames} from "../mouse/gridPan.js";
 import {getSeparator} from './separator.js';
 import {WorkspaceAnimationController} from "./workspaceAnimation.js";
 import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
@@ -29,6 +30,8 @@ export default class WorkspaceManagerOverride {
         this._keybindings = keybindings;
         this._overviewKeybindingActions = {};
         this.monitors = [];
+        // Position of the desktop on the grid while the mouse moves it, see getFrames().
+        this._viewportFrames = null;
 
         this._workspaceAnimation = new WorkspaceAnimationController(settings);
         this.overrideProperties = [
@@ -426,8 +429,10 @@ export default class WorkspaceManagerOverride {
 
         if (newWs !== undefined) {
             if (action == 'switch') {
+                // The popup opens after the switch but should show the movement.
+                const fromIndex = workspaceManager.get_active_workspace_index();
                 this.wm.actionMoveWorkspace(newWs);
-                this._showWorkspaceSwitcherPopup(false);
+                this._showWorkspaceSwitcherPopup(false, fromIndex);
             } else {
                 this._showWorkspaceSwitcherPopup(false);
                 this.wm.actionMoveWindow(window, newWs);
@@ -437,16 +442,16 @@ export default class WorkspaceManagerOverride {
     }
 
 
-    _showWorkspaceSwitcherPopup(toggle) {
+    _showWorkspaceSwitcherPopup(toggle, fromIndex) {
         if (Main.overview.visible || !this.settings.get_boolean('show-popup')) {
             return;
         }
 
-        this._openPopups(toggle, false);
+        this._openPopups(toggle, false, fromIndex);
     }
 
     // A held popup has no timeout and takes no grab, see showDragPopup().
-    _openPopups(toggle, held) {
+    _openPopups(toggle, held, fromIndex) {
         if (toggle) {
             this._addWorkspaceOverviewKeybindings();
         }
@@ -460,6 +465,8 @@ export default class WorkspaceManagerOverride {
                     monitorIndex: monitorIndex,
                     toggle: toggle,
                     held: held,
+                    fromIndex: fromIndex,
+                    viewportFrames: this._viewportFrames,
                 });
                 this.wm._wsPopupList[monitorIndex].connect('destroy', () => {
                     this.wm._workspaceTracker.unblockUpdates();
@@ -484,6 +491,9 @@ export default class WorkspaceManagerOverride {
                 const modifier_mask = Clutter.ModifierType.MODIFIER_MASK & ~Clutter.ModifierType.LOCK_MASK & ~Clutter.ModifierType.MOD2_MASK;
                 let modifiers = event ? event.get_state() & modifier_mask : 0;
                 this.wm._wsPopupList[monitorIndex].showToggle(false, null, modifiers, toggle);
+                if (!this._viewportFrames) {
+                    this.wm._wsPopupList[monitorIndex]?.glideViewport();
+                }
                 if (monitorIndex === Main.layoutManager.primaryIndex) {
                     this.wm._workspaceSwitcherPopup = this.wm._wsPopupList[monitorIndex];
                 }
@@ -549,6 +559,7 @@ export default class WorkspaceManagerOverride {
     _createNewPopup(options) {
         options = options || {};
         options.scale = this.settings.get_double('scale');
+        options.separatorThickness = this.settings.get_int('separator-thickness');
         options.showThumbnails = this.settings.get_boolean('show-thumbnails');
         options.showWorkspaceNames = this.settings.get_boolean('show-workspace-names');
         options.popupTimeout = this.settings.get_int('popup-timeout')
@@ -611,6 +622,18 @@ export default class WorkspaceManagerOverride {
       this._workspaceAnimation.scrubbing = false;
       this.wm.unblockWorkspaceUpdates();
       global.compositor.enable_unredirect();
+      this._viewportFrames = null;
+      this.wm._wsPopupList.filter(p => p).forEach(p => p.glideViewport());
+   }
+
+   // Show a position between workspaces in the popup. The arguments are the same as of
+   // getWorkspaceAt() but the steps can be fractional.
+   showPositionInPopup(workspace, stepsX, stepsY) {
+      this._viewportFrames = getFrames(stepsX, stepsY, (x, y) => {
+         const index = this.getWorkspaceAt(workspace, x, y)?.index() ?? -1;
+         return index === -1 ? null : [index % this.columns, Math.floor(index / this.columns)];
+      });
+      this.wm._wsPopupList.filter(p => p).forEach(p => p.placeViewport(this._viewportFrames));
    }
 
    highlightInPopup(index) {
@@ -623,6 +646,15 @@ export default class WorkspaceManagerOverride {
     */
    showDragPopup() {
       this._openPopups(false, true);
+   }
+
+   // Show the popup until it is dismissed. This is independent of show-popup.
+   showToggledPopup() {
+      this._openPopups(true, false);
+   }
+
+   isPopupToggled() {
+      return this.wm._wsPopupList.some(p => p?.toggled);
    }
 
    hideDragPopup(immediately) {

@@ -1,6 +1,6 @@
 // Run with: gjs -m tests/gridPan.test.js
 import System from 'system';
-import {AxisMode, GridPan} from '../wsmatrix@martin.zurowietz.de/mouse/gridPan.js';
+import {AxisMode, GridPan, getFrames} from '../wsmatrix@martin.zurowietz.de/mouse/gridPan.js';
 
 let failed = 0;
 const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -52,6 +52,22 @@ snaps('flick continues', pan([[5, 0, 6]]), 0, 1, 0);
 snaps('flick back', pan([[9, 0, 10], [-2, 0, 16]]), 0, 0, 0);
 snaps('diagonal', pan([[7, 7, 10]]), 500, 1, 1);
 snaps('flick at the border stays', pan([[30, 0, 20]], {hasCell: bounded}), 0, 2, 0);
+
+// The same grid as a map, starting in the top left cell.
+const frames = (name, x, y, getCell, expected) => {
+    const result = getFrames(x, y, getCell);
+    check(name, result.length === expected.length &&
+        result.every((frame, i) => near(frame[0], expected[i][0]) && near(frame[1], expected[i][1])), result);
+};
+const mod = (a, n) => (a % n + n) % n;
+const flat = (x, y) => bounded(x, y) ? [x, y] : null;
+const wrapped = (x, y) => [mod(x, 3), mod(y, 2)];
+frames('one frame in the center', 1, 1, flat, [[1, 1]]);
+frames('one frame at an intersection', 0.5, 0.25, flat, [[0.5, 0.25]]);
+frames('one frame while not wrapping', 1.3, 0.6, wrapped, [[1.3, 0.6]]);
+frames('two frames while wrapping', 2.25, 0, wrapped, [[2.25, 0], [-0.75, 0]]);
+frames('two frames while wrapping back', -0.25, 0, wrapped, [[2.75, 0], [-0.25, 0]]);
+frames('four frames in the wrapped corner', 2.5, 1.5, wrapped, [[2.5, 1.5], [2.5, -0.5], [-0.5, 1.5], [-0.5, -0.5]]);
 
 if (failed)
     System.exit(1);

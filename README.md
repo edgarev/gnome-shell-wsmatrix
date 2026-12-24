@@ -80,6 +80,8 @@ nix-env -iA nixpkgs.gnomeExtensions.workspace-matrix
 
 Hold the configured mouse button (default: 10, i.e. "XButton 3") and move the pointer. The desktop slides along with the pointer in both directions, like with a trackpad gesture. When you release the button, it snaps to the closest workspace. A quick flick continues to the next workspace. Press the button again to catch the desktop while it still moves. The wraparound mode applies as usual.
 
+Tap the button without moving to open the popup and keep it open. Click a workspace to switch to it. Tap again, click elsewhere or press <kbd>Esc</kbd> to close the popup.
+
 To change the button, open the preferences, click "Change…" next to "Mouse button" and press the new button.
 
 | Key | Default | Description |
@@ -89,9 +91,12 @@ To change the button, open the preferences, click "Change…" next to "Mouse but
 | `invert-x`, `invert-y` | `false` | Invert the direction |
 | `drag-axis-mode` | `free` | `free` (diagonal), `locked` (keeps the first direction) or `dominant` (one direction at a time) |
 | `show-switcher-on-drag` | `true` | Show the popup while the button is held |
-| `pass-through-click` | `true` | Forward a click without movement to the window. It arrives when the button is released. |
+| `toggle-switcher-on-tap` | `true` | Open or close the popup with a tap (shorter than 300 ms). The tap is not forwarded to the window. |
+| `pass-through-click` | `true` | Forward a click without movement to the window. It arrives when the button is released. With `toggle-switcher-on-tap`, this only applies to clicks longer than a tap. |
 
-The gap between moving workspaces can be changed with `separator-thickness` (default `20`) and `separator-color` (default `#000000`). This also applies to switching with the keyboard.
+The gap between moving workspaces can be changed with `separator-thickness` (default `20`) and `separator-color` (default `#000000`). This also applies to switching with the keyboard. The popup shows the same gap at the scale of the thumbnails.
+
+The accent-colored frame in the popup shows which part of the grid is currently visible. The workspace with the subtle white highlight is the one where the desktop would snap to.
 
 The workspace becomes active once it is centered. Until then, you see live copies of the windows.
 
@@ -116,7 +121,7 @@ If nothing is printed or a `KEYBOARD_KEY` event is shown, the mouse handles the 
 3. [Restart](#how-do-i-restart-gnome-shell) GNOME Shell to load changed code. Disabling and enabling the extension is not enough.
 4. Hold the button above a window, the desktop and the panel, and drag. The desktop follows the pointer smoothly. The popup shows immediately, stays visible and disappears after the configured time once you release the button.
 5. Drag from a screen edge outwards. The pointer continues from the center of the monitor and returns to where it was on release.
-6. Click the button without moving. The application receives the click if `pass-through-click` is enabled.
+6. Tap the button without moving. The popup opens and stays. Tap again and it closes. Disable `toggle-switcher-on-tap` and click: the application receives the click if `pass-through-click` is enabled.
 7. Lock the screen and unlock it, then repeat step 4.
 8. Hold the button and run `gnome-extensions disable wsmatrix@martin.zurowietz.de` from the keyboard (or with `sleep 3 &&` in front). The popup must disappear, and mouse and keyboard must work normally. The button must reach applications again.
 9. To check for leftovers, press <kbd>Alt</kbd>+<kbd>F2</kbd>, enter `lg` and evaluate the following while the extension is disabled. The results should be `0`, `false` and `undefined`.

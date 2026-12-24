@@ -126,6 +126,8 @@ export default class Prefs extends ExtensionPreferences {
 
         group.add(this._createSwitcherRow('Show popup while holding the button', 'show-switcher-on-drag', settings));
 
+        group.add(this._createSwitcherRow('Tap the button to open or close the popup', 'toggle-switcher-on-tap', settings));
+
         group.add(this._createSwitcherRow('Forward clicks without movement to the window', 'pass-through-click', settings));
 
         window.add(page);

@@ -10,6 +10,9 @@ import {GridPan} from './gridPan.js';
 // How long to wait for the events of a replayed click before giving up on them.
 const REPLAY_TIMEOUT_MS = 250;
 
+// A button that is released sooner than this, without movement, was tapped and not held.
+const TAP_TIMEOUT_MS = 300;
+
 const ANY_PRIMARY_BUTTON_MASK =
     Clutter.ModifierType.BUTTON1_MASK |
     Clutter.ModifierType.BUTTON2_MASK |
@@ -115,6 +118,7 @@ export default class MouseDragNavigator {
         if (global.workspace_manager.n_workspaces <= 1 || !Main.sessionMode.hasWorkspaces)
             return;
 
+        const wasToggled = this._workspaces.isPopupToggled();
         // A popup that is still open holds a modal grab of its own.
         this._workspaces.hideDragPopup(true);
 
@@ -122,10 +126,10 @@ export default class MouseDragNavigator {
         if (Main.actionMode !== Shell.ActionMode.NORMAL)
             return;
 
-        this._beginDrag(event);
+        this._beginDrag(event, wasToggled);
     }
 
-    _beginDrag(event) {
+    _beginDrag(event, wasToggled) {
         const [x, y] = event.get_coords();
         const settings = this._settings;
         const [cellX, cellY] = this._getCellSize(this._getMonitorAt(x, y) ?? Main.layoutManager.primaryMonitor);
@@ -133,6 +137,8 @@ export default class MouseDragNavigator {
 
         this._drag = {
             button: event.get_button(),
+            pressTime: event.get_time(),
+            wasToggled,
             startX: x,
             startY: y,
             lastX: x,
@@ -257,7 +263,7 @@ export default class MouseDragNavigator {
     }
 
     _finishDrag() {
-        const {button, pan, releaseTime} = this._drag;
+        const {button, pan, pressTime, releaseTime, wasToggled} = this._drag;
 
         if (pan.dragging) {
             const {x, y, duration} = pan.settle(releaseTime);
@@ -269,7 +275,11 @@ export default class MouseDragNavigator {
         }
 
         this._endDrag();
-        if (this._settings.get_boolean('pass-through-click')) {
+        if (this._settings.get_boolean('toggle-switcher-on-tap') && releaseTime - pressTime < TAP_TIMEOUT_MS) {
+            this._workspaces.hideDragPopup(true);
+            if (!wasToggled)
+                this._workspaces.showToggledPopup();
+        } else if (this._settings.get_boolean('pass-through-click')) {
             this._workspaces.hideDragPopup(true);
             this._replayClick(button);
         } else {
